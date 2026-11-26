@@ -1,19 +1,70 @@
-# React + Vite
+# Mini College Predictor 🎓
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A responsive, rule-based web application built with **React** and **Tailwind CSS** that helps students find colleges they are eligible for based on course, exam rank, preferred state, and annual fee budget.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 🛠️ Install and Run Commands
 
-## React Compiler
+Run these exact commands in your terminal:
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+```bash
+# 1. Install project dependencies
+npm install
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+# 2. Start the local development server
+npm run dev
+```
 
-## Expanding the Oxlint configuration
+- Open **`http://localhost:5173/`** in your browser.
+- To create a production build: `npm run build`
+- To preview the production build locally: `npm run preview`
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+---
+
+## 📌 Assumptions Made
+
+- **Rank Merit**: Lower rank numbers represent higher merit (e.g., Rank 8,500 is better than 12,000). A candidate qualifies if `candidateRank <= college.closingRank`.
+- **State Selection**: Choosing `"Any"` matches colleges across all states nationwide, while selecting a specific state enforces an exact match (`college.state === selectedState`).
+- **Fee Budget**: A college is eligible only if `college.annualFee <= maxAnnualFee`.
+- **Dataset Scope**: The current dataset contains 8 verified colleges across B.Tech and MBA courses.
+
+---
+
+## 🚀 Production Handoff Notes
+
+### 1. REST API
+- **Endpoint**: Expose a `POST /api/v1/colleges/predict` endpoint that accepts search criteria in the JSON body and returns ranked matching colleges.
+- **Request / Response Shape**:
+  ```json
+  // Request: POST /api/v1/colleges/predict
+  {
+    "course": "B.Tech",
+    "examRank": 10000,
+    "preferredState": "Any",
+    "maxAnnualFee": 200000
+  }
+
+  // Response: 200 OK
+  {
+    "success": true,
+    "count": 3,
+    "data": [
+      { "id": 1, "name": "Northstar Institute of Technology", "course": "B.Tech", "state": "Karnataka", "closingRank": 12000, "annualFee": 180000 },
+      { "id": 2, "name": "Western School of Engineering", "course": "B.Tech", "state": "Maharashtra", "closingRank": 25000, "annualFee": 145000 },
+      { "id": 4, "name": "Deccan College of Engineering", "course": "B.Tech", "state": "Telangana", "closingRank": 40000, "annualFee": 110000 }
+    ]
+  }
+  ```
+
+### 2. Accounts and Security
+- **Data Storage**: Store user accounts in a `users` table (`id`, `email`, `password_hash`, `created_at`) and search history in a `saved_predictions` table (`id`, `user_id`, `criteria_json`, `created_at`) using PostgreSQL.
+- **Security Controls**: Enforce JWT/OAuth2 authentication with bcrypt password hashing, input sanitization/schema validation (Zod), rate limiting (e.g., 60 req/min per IP), and CORS origin whitelisting.
+
+### 3. Data Model
+- **Schema**: Create normalized tables for `colleges` (`id`, `name`, `state`, `website`, `created_at`) and `college_courses` (`id`, `college_id`, `course_name`, `closing_rank`, `annual_fee`).
+- **Indexes**: Create compound B-tree index on `(course_name, state, closing_rank)` and an index on `(annual_fee)` for fast range queries, plus a GIN full-text index on `colleges.name`.
+
+### 4. SEO and Performance
+- **Server-Side Rendering (SSR / SSG)**: Use Next.js SSR/SSG with pre-rendered state and course landing pages, OpenGraph meta tags, and `EducationalOrganization` JSON-LD schema for search indexing.
+- **Core Web Vitals (LCP & CLS)**: Preload critical fonts, inline critical Tailwind CSS, and set explicit layout dimensions/skeletons for the results container to eliminate Cumulative Layout Shift (CLS).
